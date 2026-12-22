@@ -5,11 +5,12 @@ import pytest
 
 import numpy as np
 from numpy import testing as npt
-from astropy import units as u
+from astropy import constants as const, units as u
 from astropy.coordinates import SkyCoord, Angle
 from synphot import SourceSpectrum
 
 from astar_utils import SpectralType
+from spextra import Spextrum
 from spextra.exceptions import NotInLibraryError
 
 from scopesim_targets.brightness import (
@@ -122,10 +123,29 @@ class TestSpectrumTarget:
             spectrum_target_subcls.spectrum = spectrum
 
     def test_spectrum_from_file(self, spectrum_target_subcls):
-        # TODO: Add actual test with mock file
         spectrum_target_subcls.spectrum = "file:bogus"
         with pytest.raises(FileNotFoundError):
             spectrum_target_subcls.resolve_spectrum(spectrum_target_subcls.spectrum)
+
+    @pytest.mark.parametrize("from_file", (True, False))
+    def test_user_spectrum_can_be_redshifted(
+        self, from_file, spectrum_file, spectrum_target_subcls
+    ):
+        original = SourceSpectrum.from_file(str(spectrum_file))
+        spectrum_target_subcls.spectrum = (
+            f"file:{spectrum_file}" if from_file else original
+        )
+        resolved = spectrum_target_subcls.resolve_spectrum(
+            spectrum_target_subcls.spectrum
+        )
+        assert isinstance(resolved, Spextrum)
+        waves = np.linspace(11000, 19000, 50) * u.AA
+        npt.assert_allclose(resolved(waves), original(waves))
+
+        position = SkyCoord(0*u.deg, 0*u.deg, radial_velocity=3000*u.km/u.s)
+        shifted = spectrum_target_subcls.redshift_spectrum(resolved, position)
+        factor = (1 + 3000*u.km/u.s / const.c).to_value(u.one)
+        npt.assert_allclose(shifted(waves * factor), original(waves))
 
     @pytest.mark.webtest
     def test_resolves_spectrum(self, spectrum_target_subcls):

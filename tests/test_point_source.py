@@ -45,6 +45,16 @@ class TestStar:
         assert src.fields[0].field["y"] == 0
         assert src.fields[0].field["ref"][0] in src.fields[0].spectra
 
+    @pytest.mark.webtest
+    def test_to_source_with_spectrum_from_file(self, spectrum_file):
+        src = Star(
+            position=(0, 0),
+            spectrum=f"file:{spectrum_file}",
+            brightness=("J", 12*u.ABmag),
+        ).to_source()
+        assert src.fields[0].field["weight"][0] > 0
+        assert src.fields[0].field["ref"][0] in src.fields[0].spectra
+
     # Webtest??
     def test_loads_yaml(self):
         tgt = yaml.full_load(
