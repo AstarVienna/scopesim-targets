@@ -255,7 +255,7 @@ class SpectrumTarget(Target):
     def resolve_spectrum(
         spectrum: SPECTRUM_TYPE,
         brightness: Brightness | None = None,
-    ) -> SourceSpectrum:
+    ) -> Spextrum:
         """
         Create SpeXtrum instance from `spectrum` identifier.
 
@@ -270,18 +270,20 @@ class SpectrumTarget(Target):
         Spextrum
 
         """
-        if isinstance(spectrum, SourceSpectrum):
-            # TODO: Convert to SpeXtrum to get full method access?
+        if isinstance(spectrum, Spextrum):
             return spectrum
+
+        if isinstance(spectrum, SourceSpectrum):
+            # Spextrum has methods needed later, e.g. redshift()
+            return Spextrum(modelclass=spectrum)
 
         if isinstance(spectrum, str) and spectrum.startswith("spex:"):
             # Explicit SpeXtra identifier
             return Spextrum(spectrum.removeprefix("spex:"))
 
         if isinstance(spectrum, str) and spectrum.startswith("file:"):
-            # TODO: Convert to SpeXtrum to get full method access?
             # TODO: Use pathlib file URI here
-            return SourceSpectrum.from_file(spectrum.removeprefix("file:"))
+            return Spextrum.from_file(spectrum.removeprefix("file:"))
 
         if isinstance(spectrum, str) and spectrum.startswith("blackbody:"):
             temp = u.Quantity(spectrum.removeprefix("blackbody:"))
