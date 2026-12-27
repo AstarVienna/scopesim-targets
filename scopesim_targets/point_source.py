@@ -98,17 +98,21 @@ class PointSourceTarget(SpectrumTarget):
         spectrum=None,
         ref: int = 0,
     ) -> dict[str, float]:
-        # If not given from parent, position is always (0, 0) locally
+        position = self.resolve_position()
         if local_frame is None:
-            local_frame = self.position.skyoffset_frame()
-        x_arcsec, y_arcsec = self._xy_arcsec_position(
-            self.position, local_frame
-        )
+            local_frame = position.skyoffset_frame()
+        x_arcsec, y_arcsec = self._xy_arcsec_position(position, local_frame)
 
-        # If not given from parent, resolve now
+        # Targets can be built incrementally. Check the inputs before
+        # downloading a spectrum or resolving a spectral-type brightness.
+        if not hasattr(self, "_brightness"):
+            raise ValueError("A point source requires a spectrum and brightness.")
         if spectrum is None:
-            spectrum = self.resolve_spectrum(self.spectrum)
-            spectrum = self.redshift_spectrum(spectrum, self.position)
+            template = getattr(self, "spectrum", None)
+            if template is None:
+                raise ValueError("A point source requires a spectrum.")
+            spectrum = self.resolve_spectrum(template)
+            spectrum = self.redshift_spectrum(spectrum, position)
 
         weight = self._anchored_spectrum_scale(spectrum, self.brightness)
 
@@ -123,6 +127,9 @@ class PointSourceTarget(SpectrumTarget):
 
 class Star(PointSourceTarget):
     """A single star.
+
+    Supply a spectrum and brightness before converting to a source. If
+    position is omitted, the star defaults to the sky origin (0, 0).
 
     Examples
     --------

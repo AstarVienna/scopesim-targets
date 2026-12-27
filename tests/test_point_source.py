@@ -33,6 +33,35 @@ class TestStar:
         tgt = Star()
         assert isinstance(tgt, PointSourceTarget)
 
+    @pytest.mark.parametrize(
+        "kwargs, missing",
+        [
+            ({}, "spectrum"),
+            ({"brightness": ("V", 10)}, "spectrum"),
+            ({"spectrum": "A0V"}, "brightness"),
+        ],
+    )
+    def test_incomplete_star_fails_at_conversion(self, kwargs, missing):
+        star = Star(**kwargs)
+        with pytest.raises(ValueError, match=missing):
+            star.to_source()
+
+    def test_omitted_position_uses_field_center(self):
+        spectrum = Spextrum.flat_spectrum(
+            5 * u.ABmag, waves=np.linspace(3000, 25000, 600) * u.AA
+        )
+        star = Star(spectrum=spectrum, brightness=("550 nm", "5 mJy"))
+        field = star.to_source().fields[0]
+
+        assert field.field["x"][0] == 0
+        assert field.field["y"][0] == 0
+        assert field.field["ref"][0] in field.spectra
+        assert field.field["weight"][0] > 0
+
+        # The default is a sky position, not a forced zero in every frame.
+        frame = SkyCoord(2 * u.arcsec, 0 * u.arcsec).skyoffset_frame()
+        assert star.to_table(frame)["x"][0] == pytest.approx(-2)
+
     # Webtest??
     @pytest.mark.parametrize("position", ((0, 0), (10, -4.2)))
     def test_to_source(self, position):
